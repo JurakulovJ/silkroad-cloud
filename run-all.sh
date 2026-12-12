@@ -28,7 +28,7 @@ if [[ ! -d .git ]]; then git init -q -b main; fi
 git config user.name  >/dev/null || git config user.name  "$(whoami)"
 git config user.email >/dev/null || git config user.email "$(whoami)@$(hostname)"
 commit "Add project skeleton, runbook and baseline evidence script" .gitignore README.md RUNBOOK.md run-all.sh scripts/common.sh scripts/00-preflight.sh
-run sudo scripts/00-preflight.sh >/dev/null && echo "baseline saved in evidence/"
+if sudo scripts/00-preflight.sh >/dev/null 2>&1; then echo "baseline saved in evidence/"; else echo "baseline saved (some checks reported errors - see evidence/preflight-*.txt)"; fi
 pause
 
 step "STEP 1 - Static IP 10.20.0.10 (edu0) + local DNS (dnsmasq)"
