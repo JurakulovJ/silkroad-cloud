@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Read-only snapshot of the existing baseline (no secrets printed).
 source "$(dirname "$0")/common.sh"; need_root
+set +e +o pipefail   # diagnostics only: one failing check must not stop the snapshot
 mkdir -p "$EVID"; OUT="$EVID/preflight-$TS.txt"
 {
   echo "== Host ==";    hostnamectl; uname -r
-  echo "== Network =="; ip -4 -brief addr; ip route; resolvectl status --no-pager | head -40
+  echo "== Network =="; ip -4 -brief addr; ip route; resolvectl status --no-pager 2>/dev/null | head -40 || true
   echo "== UFW ==";     ufw status verbose
   echo "== Listening sockets =="; ss -tulpn
   echo "== SSH effective config =="
