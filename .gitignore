@@ -1,0 +1,10 @@
+# Secrets and keys never go into Git
+compose/secrets/
+compose/proxy/certs/
+*.key
+*.pass
+*.pem
+.env
+# Raw evidence stays local; copy sanitised excerpts into the report
+evidence/
+__pycache__/
