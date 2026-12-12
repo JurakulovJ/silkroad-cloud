@@ -1,0 +1,20 @@
+# silkroad-cloud
+
+Infrastructure-as-code for the **Silk Road Academy of Digital Arts** lab platform (UDE6035CM).
+It runs natively on an Ubuntu laptop. Follow `RUNBOOK.md`; every script is idempotent and runs with `sudo` from the repo root.
+
+| Script | Part | Purpose |
+|---|---|---|
+| `00-preflight.sh` | 4/5 | Read-only baseline evidence |
+| `01-network-dns.sh` | 4 | Static IP 10.20.0.10 (dummy `edu0`), dnsmasq for `silkroad-edu.internal` |
+| `02-storage.sh` | 4 | 2 GB loop-backed ext4 at `/srv/edu/media`, setgid + ACLs |
+| `03-tls.sh` | 5 | Lab CA + ECDSA certificate for `portal.silkroad-edu.internal` |
+| `04-deploy.sh` + `compose/` | 4/6 | Nginx (non-root, TLS) → Python portal → PostgreSQL (internal network) |
+| `05-vault.sh` | 5 | LUKS2 encrypted vault for sensitive records |
+| `06-backup.sh` / `07-restore.sh` | 8 | GPG AES-256 archives (files, configs, DB dump), verified restore |
+| `08-healthcheck.sh`, `09-install-timers.sh`, `systemd/` | 8 | 5-min health checks, daily backup timer |
+| `10-audit.sh` / `11-hardening-fixes.sh` | 7 | Nmap `-sV -p-` + Lynis, port-vs-UFW comparison, safe fixes |
+
+Secrets (DB password, TLS keys, backup passphrase) are generated locally and git-ignored.
+
+AI acknowledgement: drafted with AI assistance (Claude, Anthropic) under the module's Amber policy. The team ran, tested and adapted every script, and all evidence comes from real runs.
