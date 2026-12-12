@@ -23,6 +23,10 @@ REL_REPO="${REPO#/}"
 CANDIDATES=(srv/edu etc/ssh/sshd_config.d etc/sudoers.d etc/security/pwquality.conf
   etc/login.defs etc/pam.d/sshd etc/ufw etc/dnsmasq.d etc/edu-pki etc/fstab
   etc/NetworkManager/system-connections/edu0.nmconnection "$REL_REPO/compose")
+# Newer Ubuntu keeps NetworkManager profiles in netplan. Add only edu0's file: the others
+# hold personal Wi-Fi passwords.
+EDU0_UUID=$(nmcli -g connection.uuid connection show edu0 2>/dev/null || true)
+if [[ -n "$EDU0_UUID" ]]; then CANDIDATES+=("etc/netplan/90-NM-$EDU0_UUID.yaml"); fi
 # Vault: while unlocked, its records go into the (encrypted) archive. While locked, keep
 # a copy of the LUKS image itself, refreshed only when the image has changed.
 if mountpoint -q "$VAULT_MNT"; then
