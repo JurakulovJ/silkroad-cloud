@@ -75,7 +75,7 @@ curl -sI http://portal.silkroad-edu.internal | head -3        # 301 -> https
 curl -vk https://portal.silkroad-edu.internal 2>&1 | grep -E 'SSL connection|subject:|issuer:|HTTP/'
 curl -s https://portal.silkroad-edu.internal | grep -E '<h1>|courses loaded'   # verified via trusted CA
 openssl s_client -connect portal.silkroad-edu.internal:443 -servername portal.silkroad-edu.internal </dev/null 2>/dev/null | grep -E 'Protocol|Cipher|Verify return'
-openssl s_client -connect portal.silkroad-edu.internal:443 -tls1_1 </dev/null 2>&1 | tail -2   # expect failure (TLS1.1 off)
+openssl s_client -connect portal.silkroad-edu.internal:443 -tls1_1 -cipher DEFAULT:@SECLEVEL=0 </dev/null 2>&1 | tail -2   # expect failure (TLS1.1 off)
 curl -sI https://portal.silkroad-edu.internal | grep -Ei 'strict-transport|x-frame|content-security|^server'
 ```
 **Verify – database connectivity and isolation:**
@@ -139,6 +139,7 @@ git add scripts/10-audit.sh scripts/11-hardening-fixes.sh && git commit -m "Add 
 echo "DR test asset $(date)" | sudo tee /srv/edu/media/dr-test-asset.txt >/dev/null
 sudo sha256sum /srv/edu/media/dr-test-asset.txt | tee /tmp/dr-before.sha
 sudo scripts/06-backup.sh
+BK=$(sudo bash -c 'ls -1t /var/backups/edu-archives/edu-backup-*.gpg | head -1')   # pin the good archive
 date +%T                                                           # T0 failure begins
 # Failure 1: lost media + corrupted web config
 sudo rm -f /srv/edu/media/dr-test-asset.txt
@@ -149,10 +150,10 @@ curl -s --max-time 5 https://portal.silkroad-edu.internal || echo "PORTAL DOWN"
 sudo docker compose -f compose/docker-compose.yml exec db psql -U academy_app -d academy -c 'DROP TABLE courses;'
 curl -s https://portal.silkroad-edu.internal/health || true        # degraded (once proxy is back)
 # ---------------- RECOVERY ----------------
-sudo scripts/07-restore.sh files latest srv/edu/media/dr-test-asset.txt
-sudo scripts/07-restore.sh files latest "$(pwd | sed 's|^/||')/compose/proxy/nginx.conf"
+sudo scripts/07-restore.sh files "$BK" srv/edu/media/dr-test-asset.txt
+sudo scripts/07-restore.sh files "$BK" "$(pwd | sed 's|^/||')/compose/proxy/nginx.conf"
 sudo docker compose -f compose/docker-compose.yml restart proxy
-sudo scripts/07-restore.sh db latest
+sudo scripts/07-restore.sh db "$BK"
 date +%T                                                           # T1 recovered (RTO = T1 - T0)
 ```
 **Verify full restoration:**

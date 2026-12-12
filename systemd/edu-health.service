@@ -1,0 +1,7 @@
+[Unit]
+Description=Silk Road Academy health check
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash @REPO@/scripts/08-healthcheck.sh

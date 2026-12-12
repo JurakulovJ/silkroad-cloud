@@ -41,6 +41,14 @@ v "dig example.com +short | head -2   # internet DNS still works"
 commit "Add static service IP (edu0) and dnsmasq local DNS" scripts/01-network-dns.sh
 pause
 
+step "STEP 1b - Users, RBAC groups, SSH keys, MFA, password policy, firewall"
+[[ -f scripts/01b-identity-access.sh ]] || { echo "!!! scripts/01b-identity-access.sh is not written yet. Stopping."; exit 1; }
+run sudo scripts/01b-identity-access.sh
+v "getent group edu_admins edu_staff edu_students"
+v "sudo ufw status verbose"
+commit "Add users, RBAC groups, SSH keys, MFA, password policy and firewall" scripts/01b-identity-access.sh
+pause
+
 step "STEP 2 - Dedicated media storage (loop disk -> /srv/edu/media)"
 run sudo scripts/02-storage.sh
 v "findmnt /srv/edu/media; df -h /srv/edu/media | tail -1"
@@ -62,7 +70,7 @@ v "curl -sv $URL 2>&1 | grep -E 'SSL connection|subject:|issuer:|verify ok|< HTT
 v "curl -s $URL | grep -oE '<p>[^<]*</p>|<li>[^<]*</li>'"
 v "curl -s $URL/health; echo"
 v "curl -sI $URL | grep -Ei 'strict-transport|x-frame|content-security|^server'"
-v "openssl s_client -connect portal.silkroad-edu.internal:443 -tls1_1 </dev/null 2>&1 | grep -E 'Cipher is|alert' | head -1   # TLS1.1 refused"
+v "openssl s_client -connect portal.silkroad-edu.internal:443 -tls1_1 -cipher DEFAULT:@SECLEVEL=0 </dev/null 2>&1 | grep -E 'Cipher is|alert' | head -1   # TLS1.1 refused"
 v "${DC[*]} exec -T db psql -U academy_app -d academy -c 'SELECT code,title FROM courses;'"
 v "nc -zv -w2 db.silkroad-edu.internal 5432 2>&1 | tail -1   # expect refused: DB not exposed"
 v "sudo ss -ltnp | grep -E ':5432|:80 |:443 ' || true"
@@ -107,6 +115,8 @@ echo "DR test asset $(date)" | sudo tee /srv/edu/media/dr-test-asset.txt >/dev/n
 sudo sha256sum /srv/edu/media/dr-test-asset.txt | tee /tmp/dr-before.sha
 cp compose/proxy/nginx.conf /tmp/nginx.conf.orig
 run sudo scripts/06-backup.sh
+# Pin this known-good archive: the hourly timer could otherwise make a damaged one "latest"
+BK=$(sudo bash -c 'ls -1t /var/backups/edu-archives/edu-backup-*.gpg | head -1')
 T0=$(date +%s); echo; echo ">>> T0 $(date +%T) - injecting failures"
 sudo rm -f /srv/edu/media/dr-test-asset.txt
 echo "garbage" | sudo tee compose/proxy/nginx.conf >/dev/null
@@ -114,10 +124,10 @@ echo "garbage" | sudo tee compose/proxy/nginx.conf >/dev/null
 v "curl -s --max-time 5 $URL >/dev/null && echo 'portal still up?!' || echo 'PORTAL DOWN (expected)'"
 v "${DC[*]} exec -T db psql -U academy_app -d academy -c 'DROP TABLE courses;'"
 echo; echo ">>> RECOVERY"
-run sudo scripts/07-restore.sh files latest srv/edu/media/dr-test-asset.txt
-run sudo scripts/07-restore.sh files latest "${REPO#/}/compose/proxy/nginx.conf"
+run sudo scripts/07-restore.sh files "$BK" srv/edu/media/dr-test-asset.txt
+run sudo scripts/07-restore.sh files "$BK" "${REPO#/}/compose/proxy/nginx.conf"
 "${DC[@]}" restart proxy >/dev/null; sleep 3
-run sudo scripts/07-restore.sh db latest
+run sudo scripts/07-restore.sh db "$BK"
 T1=$(date +%s); echo ">>> T1 $(date +%T) - measured RTO: $((T1-T0)) seconds"
 v "sudo sha256sum -c /tmp/dr-before.sha"
 v "diff /tmp/nginx.conf.orig compose/proxy/nginx.conf && echo 'nginx.conf restored identical'"

@@ -1,0 +1,7 @@
+[Unit]
+Description=Silk Road Academy encrypted backup
+After=docker.service local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash @REPO@/scripts/06-backup.sh

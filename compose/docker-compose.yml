@@ -1,0 +1,80 @@
+# Silk Road Academy portal: proxy (TLS) -> app (Python) -> db (PostgreSQL)
+# Only the proxy publishes ports, and only on the static service IP 10.20.0.10
+# (not 0.0.0.0), because Docker-published ports bypass UFW. The DB has no published
+# port and sits on an internal network with no route out.
+name: silkroad
+
+services:
+  proxy:
+    image: nginxinc/nginx-unprivileged:stable-alpine   # runs as uid 101, not root
+    restart: unless-stopped
+    ports:
+      - "10.20.0.10:80:8080"
+      - "10.20.0.10:443:8443"
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./proxy/certs/server.crt:/etc/nginx/certs/server.crt:ro
+      - ./proxy/certs/server.key:/etc/nginx/certs/server.key:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend]
+    depends_on:
+      app: { condition: service_healthy }
+
+  app:
+    build: ./app
+    image: silkroad-portal:1.0
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_NAME: academy
+      DB_USER: academy_app
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      MEDIA_DIR: /media
+    secrets: [db_password]
+    volumes:
+      - /srv/edu/media:/media:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend, backend]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: academy
+      POSTGRES_USER: academy_app
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U academy_app -d academy"]
+      interval: 10s
+      retries: 6
+
+networks:
+  frontend: {}
+  backend:
+    internal: true
+
+volumes:
+  dbdata: {}
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
