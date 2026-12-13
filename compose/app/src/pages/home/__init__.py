@@ -1,6 +1,7 @@
 """pages/home: welcome text and the course list."""
 from entities import course
 from shared.lib import esc, media_count
+from shared.ui import SCENE
 
 
 def render(req, conn, user):
@@ -11,5 +12,5 @@ def render(req, conn, user):
     if user and user["requested_role"] == "staff":
         intro += "<p class='muted'>Your staff request is waiting for an administrator.</p>"
     body = (f"<h1>Silk Road Academy of Digital Arts</h1>{intro}<div class='card'><h2>Courses</h2>"
-            f"<p>{len(rows)} courses loaded from PostgreSQL | media assets: {media_count()}</p><ul>{items}</ul></div>")
+            f"<p>{len(rows)} courses loaded from PostgreSQL | media assets: {media_count()}</p><ul>{items}</ul></div>{'' if user else SCENE}")
     req.page(user, "Home", body, flash=req.flash_from_query())
