@@ -16,7 +16,7 @@ def render(user, title, body, flash=None):
     msg = ""
     if flash:
         kind, text = flash
-        msg = f'<div class="msg {kind}">{esc(text)}</div>'
+        msg = f'<div class="msg {kind}" role="{"alert" if kind == "err" else "status"}">{esc(text)}</div>'
     return ("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width, initial-scale=1'>"
             f"<title>{esc(title)} - Silk Road Academy Portal</title>"
