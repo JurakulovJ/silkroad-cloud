@@ -18,6 +18,8 @@ It runs natively on an Ubuntu laptop. Follow `RUNBOOK.md`; every script is idemp
 | `docs/architecture.drawio` (+ `.pdf`, `.png`) | 3 | Architecture: page 1 target public-cloud design, page 2 the lab prototype with a component mapping |
 | `10-audit.sh` / `11-hardening-fixes.sh` | 7 | Nmap `-sV -p-` + Lynis, port-vs-UFW comparison, safe fixes |
 
+**Using it from phones:** the campus Wi-Fi blocks traffic between devices (client isolation), so connect the laptop to a phone hotspot and open `https://<laptop IP>` on any device on that hotspot. See RUNBOOK step 4.
+
 Secrets (DB password, TLS keys, backup passphrase) are generated locally and git-ignored.
 
 AI acknowledgement: drafted with AI assistance (Claude, Anthropic) under the module's Amber policy. The team ran, tested and adapted every script, and all evidence comes from real runs.
