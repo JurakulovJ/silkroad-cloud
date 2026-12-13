@@ -11,6 +11,7 @@ It runs natively on an Ubuntu laptop. Follow `RUNBOOK.md`; every script is idemp
 | `02-storage.sh` | 4 | 2 GB loop-backed ext4 at `/srv/edu/media`, setgid + ACLs |
 | `03-tls.sh` | 5 | Lab CA + ECDSA certificate for `portal.silkroad-edu.internal` |
 | `04-deploy.sh` + `compose/` | 4/5/6 | Nginx (non-root, TLS, rate limits) → Python portal (login, sign-up, student/staff/admin roles, uploads, admin panel, audit log) → PostgreSQL (internal network) |
+| `compose/app/src/` | 4 | Portal code in Feature-Sliced Design layers: `app` (startup, routing) → `pages` → `widgets` → `features` (auth, upload/download/delete file, manage users/courses) → `entities` (user, session, file, course, audit) → `shared` (config, DB pool, security, HTTP, CSS/JS). Each layer imports only from layers below it. |
 | `05-vault.sh` | 5 | LUKS2 encrypted vault for sensitive records |
 | `06-backup.sh` / `07-restore.sh` | 8 | GPG AES-256 archives (files, configs, DB dump), verified restore |
 | `08-healthcheck.sh`, `09-install-timers.sh`, `systemd/` | 8 | 5-min health checks, hourly backup timer (RPO 1 h) |
