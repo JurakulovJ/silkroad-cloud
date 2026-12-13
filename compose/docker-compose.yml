@@ -1,7 +1,8 @@
 # Silk Road Academy portal: proxy (TLS) -> app (Python) -> db (PostgreSQL)
-# Only the proxy publishes ports, and only on the static service IP 10.20.0.10
-# (not 0.0.0.0), because Docker-published ports bypass UFW. The DB has no published
-# port and sits on an internal network with no route out.
+# Only the proxy publishes ports: 80/443 on every interface, so phones and laptops on the
+# same Wi-Fi can open the portal. Docker-published ports bypass UFW (recorded in the audit),
+# so only these two ports are published. The DB has no published port and sits on an
+# internal network with no route out.
 name: silkroad
 
 services:
@@ -9,8 +10,8 @@ services:
     image: nginxinc/nginx-unprivileged:stable-alpine   # runs as uid 101, not root
     restart: unless-stopped
     ports:
-      - "10.20.0.10:80:8080"
-      - "10.20.0.10:443:8443"
+      - "80:8080"
+      - "443:8443"
     volumes:
       - ./proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./proxy/certs/server.crt:/etc/nginx/certs/server.crt:ro
@@ -25,17 +26,20 @@ services:
 
   app:
     build: ./app
-    image: silkroad-portal:1.0
+    image: silkroad-portal:2.0
     restart: unless-stopped
     environment:
       DB_HOST: db
       DB_NAME: academy
       DB_USER: academy_app
       DB_PASSWORD_FILE: /run/secrets/db_password
+      ADMIN_PASSWORD_FILE: /run/secrets/admin_password   # first admin account only
       MEDIA_DIR: /media
-    secrets: [db_password]
+      UPLOAD_DIR: /media/uploads
+    secrets: [db_password, admin_password]
     volumes:
       - /srv/edu/media:/media:ro
+      - /srv/edu/media/uploads:/media/uploads:rw     # the only writable path in the app
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -67,10 +71,18 @@ services:
       interval: 10s
       retries: 6
 
+# Fixed subnets inside the 10.20.0.0/16 design (see docs/architecture.drawio):
+#   10.20.0.0/24 public  - edu0, the static service IP 10.20.0.10
+#   10.20.1.0/24 app     - proxy + portal
+#   10.20.2.0/24 data    - portal + database; internal: no route to the internet
 networks:
-  frontend: {}
+  frontend:
+    ipam:
+      config: [{ subnet: 10.20.1.0/24 }]
   backend:
     internal: true
+    ipam:
+      config: [{ subnet: 10.20.2.0/24 }]
 
 volumes:
   dbdata: {}
@@ -78,3 +90,5 @@ volumes:
 secrets:
   db_password:
     file: ./secrets/db_password.txt
+  admin_password:
+    file: ./secrets/admin_password.txt

@@ -10,10 +10,11 @@ It runs natively on an Ubuntu laptop. Follow `RUNBOOK.md`; every script is idemp
 | `01b-identity-access.sh` | 4/5 | **To be written by the team**: groups, users, SSH keys, MFA, password policy, UFW |
 | `02-storage.sh` | 4 | 2 GB loop-backed ext4 at `/srv/edu/media`, setgid + ACLs |
 | `03-tls.sh` | 5 | Lab CA + ECDSA certificate for `portal.silkroad-edu.internal` |
-| `04-deploy.sh` + `compose/` | 4/6 | Nginx (non-root, TLS) → Python portal → PostgreSQL (internal network) |
+| `04-deploy.sh` + `compose/` | 4/5/6 | Nginx (non-root, TLS, rate limits) → Python portal (login, sign-up, student/staff/admin roles, uploads, admin panel, audit log) → PostgreSQL (internal network) |
 | `05-vault.sh` | 5 | LUKS2 encrypted vault for sensitive records |
 | `06-backup.sh` / `07-restore.sh` | 8 | GPG AES-256 archives (files, configs, DB dump), verified restore |
 | `08-healthcheck.sh`, `09-install-timers.sh`, `systemd/` | 8 | 5-min health checks, hourly backup timer (RPO 1 h) |
+| `docs/architecture.drawio` (+ `.pdf`, `.png`) | 3 | Architecture: page 1 target public-cloud design, page 2 the lab prototype with a component mapping |
 | `10-audit.sh` / `11-hardening-fixes.sh` | 7 | Nmap `-sV -p-` + Lynis, port-vs-UFW comparison, safe fixes |
 
 Secrets (DB password, TLS keys, backup passphrase) are generated locally and git-ignored.
