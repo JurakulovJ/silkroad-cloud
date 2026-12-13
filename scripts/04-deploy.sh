@@ -34,7 +34,8 @@ chown "$APP_UID:edu_admins" "$UP"; chmod 2750 "$UP"
 # The containers run as unprivileged users (nginx 101, app 10001, postgres 70), so these
 # non-secret files must be world-readable inside them, whatever umask the repo was unpacked with.
 chmod 755 db/init
-chmod 644 proxy/nginx.conf app/app.py db/init/*.sql
+chmod 644 proxy/nginx.conf db/init/*.sql
+find app -type d -exec chmod 755 {} +; find app -type f -exec chmod 644 {} +
 
 # Networks whose subnets changed must be recreated: stop the stack first (data volume is kept).
 for net in frontend:10.20.1.0/24 backend:10.20.2.0/24; do

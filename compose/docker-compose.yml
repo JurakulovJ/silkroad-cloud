@@ -26,7 +26,7 @@ services:
 
   app:
     build: ./app
-    image: silkroad-portal:2.0
+    image: silkroad-portal:2.1
     restart: unless-stopped
     environment:
       DB_HOST: db
