@@ -2,7 +2,7 @@
 import re
 
 from features import auth, delete_file, download_file, manage_courses, manage_users, upload_file
-from pages import admin, files, health, home, login, signup
+from pages import admin, file_view, files, health, home, login, signup
 from shared.db import DB_ERRORS, connect
 from shared.http import BaseHandler
 from shared.lib import esc
@@ -32,25 +32,33 @@ class Handler(BaseHandler):
             return self.send(200, SCRIPT, "application/javascript; charset=utf-8")
         try:
             with connect() as conn:
-                user = auth.current_user(self, conn)
-                if path == "/":
-                    return home.render(self, conn, user)
-                if path == "/login":
-                    return login.render(self, user)
-                if path == "/signup":
-                    return signup.render(self, user)
-                if not user:
-                    return self.redirect("/login")
-                if path == "/files":
-                    return files.render(self, conn, user)
-                m = re.fullmatch(r"/files/(\d+)/download", path)
-                if m:
-                    return download_file.handle(self, conn, user, int(m.group(1)))
-                if path == "/admin":
-                    return admin.render(self, conn, user) if user["role"] == "admin" else self.forbidden(user)
-                self.page(user, "Not found", "<h1>Not found</h1>", 404)
+                stream = self.route_get(conn, path)
         except DB_ERRORS as exc:
-            self.unavailable(exc)
+            return self.unavailable(exc)
+        if stream:                               # sent only now, when the database connection is free again
+            self.send_file(*stream)
+
+    def route_get(self, conn, path):
+        """Answers the request, or returns send_file() arguments for a file that is still to be sent."""
+        user = auth.current_user(self, conn)
+        if path == "/":
+            return home.render(self, conn, user)
+        if path == "/login":
+            return login.render(self, user)
+        if path == "/signup":
+            return signup.render(self, user)
+        if not user:
+            return self.redirect("/login")
+        if path == "/files":
+            return files.render(self, conn, user)
+        m = re.fullmatch(r"/files/(\d{1,9})(/open|/download)?", path)
+        if m and m[2]:
+            return download_file.handle(self, conn, user, int(m[1]), show=m[2] == "/open")
+        if m:
+            return file_view.render(self, conn, user, int(m[1]))
+        if path == "/admin":
+            return admin.render(self, conn, user) if user["role"] == "admin" else self.forbidden(user)
+        self.page(user, "Not found", "<h1>Not found</h1>", 404)
 
     do_HEAD = do_GET  # same headers, no body (used by curl -I and monitoring)
 

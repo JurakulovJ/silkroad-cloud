@@ -44,7 +44,9 @@ def login(req, conn):
         return req.redirect("/login?err=This+account+is+disabled.+Contact+an+administrator.")
     user.clear_lock(conn, uid)
     audit.record(conn, name, ip, "login_ok")
-    req.redirect("/files", [("Set-Cookie", _start_session(conn, uid))])
+    cookie = _start_session(conn, uid)
+    conn.commit()                                # the browser's next request must find the session
+    req.redirect("/", [("Set-Cookie", cookie)])
 
 
 def signup(req, conn):
@@ -66,7 +68,9 @@ def signup(req, conn):
     audit.record(conn, name, req.client_ip(), "signup", "requested staff" if want == "staff" else "student")
     note = ("Account+created.+You+are+a+student+until+an+administrator+approves+your+staff+request."
             if want == "staff" else "Account+created.+Welcome!")
-    req.redirect(f"/files?ok={note}", [("Set-Cookie", _start_session(conn, uid))])
+    cookie = _start_session(conn, uid)
+    conn.commit()
+    req.redirect(f"/?ok={note}", [("Set-Cookie", cookie)])
 
 
 def logout(req, conn, current):

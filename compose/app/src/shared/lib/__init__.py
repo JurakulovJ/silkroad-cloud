@@ -25,6 +25,15 @@ def clean_filename(raw):
     return (name or "file")[:150]
 
 
+def clean_text(raw, limit):
+    """One line of plain text from a percent-encoded request header."""
+    return re.sub(r"[\x00-\x1f\x7f]+", " ", unquote(raw or "")).strip()[:limit]
+
+
+def extension(name):
+    return os.path.splitext(name)[1][1:].lower()
+
+
 def media_count():
     try:
         return len([n for n in os.listdir(MEDIA_DIR) if not n.startswith(".") and n != "uploads"])

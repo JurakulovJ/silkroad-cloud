@@ -1,7 +1,7 @@
 """shared/http: request/response plumbing shared by every route."""
 import json
 import os
-import shutil
+import re
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, quote
 
@@ -28,17 +28,45 @@ class BaseHandler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
-    def send_attachment(self, path, name):
-        """Always a download, never rendered: uploaded HTML/SVG cannot run in the portal's origin."""
-        self.send_response(200)
-        self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Length", str(os.path.getsize(path)))
-        self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(name)}")
+    def send_file(self, path, name, ctype=None):
+        """A download, unless ctype (from the OPEN_TYPES allow-list) says the browser may show it.
+        Uploaded HTML/SVG is never shown, so it cannot run in the portal's origin.
+        Range requests are answered because video players need them to seek."""
+        size = os.path.getsize(path)
+        start, end, code = 0, size - 1, 200
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range") or "")
+        if m and (m[1] or m[2]):
+            if m[1]:
+                start, end = int(m[1]), min(int(m[2] or size - 1), size - 1)
+            else:
+                start = max(0, size - int(m[2]))
+            if start > end:
+                return self.send(416, "", headers=[("Content-Range", f"bytes */{size}")])
+            code = 206
+        self.send_response(code)
+        self.send_header("Content-Type", ctype or "application/octet-stream")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        if code == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Disposition", f"{'inline' if ctype else 'attachment'}; filename*=UTF-8''{quote(name)}")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        if self.command != "HEAD":
+        if self.command == "HEAD":
+            return
+        remaining = end - start + 1
+        try:
             with open(path, "rb") as fh:
-                shutil.copyfileobj(fh, self.wfile, MB)
+                fh.seek(start)
+                while remaining and (chunk := fh.read(min(remaining, MB))):
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except ConnectionError:                  # the browser stopped the download or skipped in a video
+            self.close_connection = True
+
+    def query(self):
+        return {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
 
     def redirect(self, location, headers=()):
         self.send(303, "", headers=[("Location", location), *headers])

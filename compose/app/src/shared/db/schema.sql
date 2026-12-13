@@ -24,6 +24,13 @@ CREATE TABLE IF NOT EXISTS files (
     stored text UNIQUE NOT NULL,
     size bigint NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now());
+-- What a file is (asked in the upload window). ALTER also upgrades databases made by older versions.
+-- course holds the code as text, so deleting a course keeps its files.
+ALTER TABLE files
+    ADD COLUMN IF NOT EXISTS title text NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'Other',
+    ADD COLUMN IF NOT EXISTS course text NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS audit_log (
     id bigserial PRIMARY KEY,
     at timestamptz NOT NULL DEFAULT now(),

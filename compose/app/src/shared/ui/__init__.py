@@ -12,3 +12,4 @@ def _read(name):
 STYLE = _read("style.css")
 SCRIPT = _read("app.js") + _read("scene.js")            # served together as /static/app.js
 SCENE = "<canvas class='scene' aria-hidden='true'></canvas>"    # adding it makes the page split-screen
+STRIP = "<canvas class='strip' aria-hidden='true'></canvas>"    # the same scene as a wide banner

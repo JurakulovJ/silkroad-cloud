@@ -1,18 +1,43 @@
-"""features/upload_file: streamed uploads with quota, disk-space and CSRF checks."""
+"""features/upload_file: the upload window, and streamed uploads with quota, disk-space and CSRF checks."""
 import os
 import uuid
 
-from entities import audit, file, user
-from shared.config import MAX_UPLOAD, MB, MIN_FREE_FRACTION, QUOTA
-from shared.lib import clean_filename, esc, human, upload_disk, upload_path
+from entities import audit, course, file, user
+from shared.config import KINDS, MAX_UPLOAD, MB, MIN_FREE_FRACTION, QUOTA
+from shared.lib import clean_filename, clean_text, esc, human, upload_disk, upload_path
 from shared.security import csrf_ok
 
+TITLE_MAX, DESCRIPTION_MAX = 120, 300
+WHO_SEES = {
+    "student": "Only you and the staff can open this file.",
+    "staff": "Everyone with an account, including all students, can open this file.",
+    "admin": "Files you upload as yourself are for admins only. On the Admin page you can upload for a staff member or student.",
+}
 
-def upload_form(csrf, status, owner_options=""):
-    """The upload form; app.js sends the file with a progress bar. owner_options adds the admin's user picker."""
-    owner = f"<select name='owner'>{owner_options}</select> " if owner_options else ""
-    return (f"<form class='upload' data-csrf='{esc(csrf)}'>{owner}<input type='file' required> "
-            f"<button>Upload</button> <span class='status muted'>{status}</span></form>")
+
+def upload_button(label="Upload a file"):
+    return f"<button type='button' data-open='upload'>{label}</button>"
+
+
+def upload_dialog(current, courses, owner_options=""):
+    """The window that asks what is being uploaded; app.js opens it and sends the file.
+    owner_options adds the admin's user picker."""
+    kinds = "".join(f"<option>{esc(k)}</option>" for k in KINDS[current["role"]])
+    codes = "".join(f"<option value='{esc(code)}'>{esc(code)} - {esc(title)}</option>" for code, title in courses)
+    owner = (f"<label for='up-owner'>Upload for</label><select id='up-owner' name='owner'>{owner_options}</select>"
+             if owner_options else "")
+    who = "The file belongs to the chosen user and counts against their quota." if owner_options else WHO_SEES[current["role"]]
+    return (f"<dialog id='upload' class='modal' aria-labelledby='up-title'><form class='upload' data-csrf='{esc(current['csrf'])}'>"
+            "<p class='crumb'>Files / Upload</p><h2 id='up-title'>What are you uploading?</h2>"
+            "<label class='drop'><input type='file' name='file' required><b>Drop a file here, or click to choose</b>"
+            "<span class='muted'>Max 100 MB per file</span></label>"
+            f"<label for='up-name'>Title</label><input id='up-name' name='title' required maxlength='{TITLE_MAX}' placeholder='e.g. Week 3: lighting basics' autocomplete='off'>"
+            f"<div class='row'><div><label for='up-kind'>Type</label><select id='up-kind' name='kind' required><option value=''>Choose...</option>{kinds}</select></div>"
+            f"<div><label for='up-course'>Course</label><select id='up-course' name='course'><option value=''>No course (general)</option>{codes}</select></div></div>"
+            f"<label for='up-text'>Description (optional)</label><input id='up-text' name='description' maxlength='{DESCRIPTION_MAX}' placeholder='What should people know about it?' autocomplete='off'>"
+            f"{owner}<p class='who'>{who}</p><progress max='100' value='0' hidden></progress>"
+            "<p class='status muted' role='status'></p>"
+            "<div class='actions'><button type='button' class='light' data-close>Cancel</button><button>Upload</button></div></form></dialog>")
 
 
 def handle(req, conn, current):
@@ -43,6 +68,14 @@ def handle(req, conn, current):
     if du.free - length < du.total * MIN_FREE_FRACTION:
         return req.json_reply(507, "The media disk is nearly full. Ask an administrator.")
     name, stored = clean_filename(req.headers.get("X-Filename")), uuid.uuid4().hex
+    title = clean_text(req.headers.get("X-Title"), TITLE_MAX) or name
+    kind = clean_text(req.headers.get("X-Kind"), 20)
+    code = clean_text(req.headers.get("X-Course"), 12)
+    description = clean_text(req.headers.get("X-Description"), DESCRIPTION_MAX)
+    if kind not in KINDS[current["role"]]:
+        kind = "Other"
+    if code not in [c for c, _ in course.list_titles(conn)]:
+        code = ""
     tmp, final = upload_path("." + stored), upload_path(stored)
     remaining = length
     try:
@@ -58,9 +91,10 @@ def handle(req, conn, current):
         if os.path.exists(tmp):
             os.remove(tmp)
         return req.json_reply(400, "Upload interrupted.")
-    file.create(conn, owner_id, current["id"], name, stored, length)
+    file.create(conn, owner_id, current["id"], name, stored, length, title, kind, code, description)
     detail = f"{name} ({human(length)})"
     if owner_id != current["id"]:
         detail += f" for user id {owner_id}"
     audit.record(conn, current["username"], req.client_ip(), "upload", detail)
-    req.json_reply(200, f"Uploaded {name}.")
+    conn.commit()                                # saved before the browser reloads the list
+    req.json_reply(200, f"Uploaded {title}.")

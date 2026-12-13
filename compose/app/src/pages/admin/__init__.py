@@ -2,7 +2,7 @@
 from entities import audit, course, user as users_entity
 from features.manage_courses import courses_card
 from features.manage_users import pending_table, users_table
-from features.upload_file import upload_form
+from features.upload_file import upload_button, upload_dialog
 from shared.lib import esc, human, upload_disk
 
 
@@ -23,7 +23,8 @@ def render(req, conn, user):
     parts.append(users_table(users, user))
     owners = "".join(f"<option value='{u[0]}'>{esc(u[1])} ({esc(u[2])})</option>" for u in users if not u[4])
     parts.append("<div class='card'><h2>Upload on behalf of a user</h2>"
-                 + upload_form(user["csrf"], "The file belongs to the chosen user and counts against their quota.", owners)
+                 + "<p>The file belongs to the user you choose and counts against their quota.</p>" + upload_button("Choose file and user")
+                 + upload_dialog(user, course.list_titles(conn), owners)
                  + "<p class='muted'>All files, with delete buttons, are on the <a href='/files'>Files</a> page.</p></div>")
     parts.append("<div class='grid'>" + courses_card(course.list_all(conn), user["csrf"]))
     try:

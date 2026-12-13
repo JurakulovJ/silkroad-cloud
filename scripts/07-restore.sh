@@ -20,7 +20,8 @@ case "$MODE" in
          dec | tar --acls --xattrs -xpzf - -C / "$MEMBER" ;;
   db)    BYTES=$(dec | tar -xzOf - academy.sql | wc -c)
          (( BYTES > 0 )) || { echo "This backup has no database dump; choose an older one." >&2; exit 1; }
-         dec | tar -xzOf - academy.sql | "${COMPOSE[@]}" exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' ;;
+         dec | tar -xzOf - academy.sql | "${COMPOSE[@]}" exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+         "${COMPOSE[@]}" restart app ;;   # on start the app adds columns an older dump lacks
   stage) T="/tmp/edu-restore-$TS"; install -d -m 700 "$T"; dec | tar --acls --xattrs -xpzf - -C "$T"; echo "Extracted to $T" ;;
   *) echo "Unknown mode" >&2; exit 1 ;;
 esac
