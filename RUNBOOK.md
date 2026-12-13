@@ -12,6 +12,8 @@ Never screenshot or print `/root/*.txt`, `/root/.edu-backup.pass`, TOTP secrets 
 | Media storage | 2 GB loop disk `/var/lib/edu-media.img` → `/srv/edu/media` |
 | Encrypted vault | LUKS2 `/var/lib/edu-vault.img` → `/srv/edu-vault` |
 | Encrypted backups | `/var/backups/edu-archives/*.tar.gz.gpg` (AES-256) |
+| Subnets | public `10.20.0.0/24` (edu0), app `10.20.1.0/24`, data `10.20.2.0/24` (internal) |
+| Architecture diagram | `docs/architecture.drawio` (page 1 target cloud, page 2 lab prototype) |
 
 ---
 > Fastest path: `bash run-all.sh` runs steps 0–8 below automatically, with a verification after each step, and logs everything to `evidence/`.
@@ -83,9 +85,30 @@ curl -sI https://portal.silkroad-edu.internal | grep -Ei 'strict-transport|x-fra
 curl -s https://portal.silkroad-edu.internal/health          # {"status": "ok", "db": "ok", "courses": 4, ...}
 sudo docker compose -f compose/docker-compose.yml exec db psql -U academy_app -d academy -c 'SELECT code,title FROM courses;'
 nc -zv -w2 db.silkroad-edu.internal 5432                     # expect: refused (DB not exposed)
-sudo ss -ltnp | grep -E ':5432|:80 |:443 '                   # 80/443 only on 10.20.0.10, no 5432
+sudo ss -ltnp | grep -E ':5432|:80 |:443 '                   # 80/443 published (laptop + Wi-Fi), no 5432
 sudo docker network inspect silkroad_backend --format 'internal={{.Internal}}'   # internal=true
+sudo docker network inspect silkroad_frontend silkroad_backend --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}}'   # 10.20.1.0/24, 10.20.2.0/24
 ```
+**Verify – rate limiting (flood protection):** 100 parallel requests, most get 429 instead of reaching the app:
+```bash
+seq 100 | xargs -P 50 -I{} curl -s -o /dev/null -w '%{http_code}\n' https://portal.silkroad-edu.internal/ | sort | uniq -c
+```
+
+**Verify – portal accounts and roles (Part 5 IAM / RBAC):** open `https://portal.silkroad-edu.internal`
+(phones on the same Wi-Fi: `https://<laptop LAN IP>`, accept the certificate warning).
+```bash
+sudo cat compose/secrets/admin_password.txt      # first admin password: never screenshot it
+```
+| Try this | Expected |
+|---|---|
+| Sign up `student1`, password `short` | Refused: 12+ characters, 3 character classes |
+| Sign up `student1` with a strong password | Logged in as **student**; can upload, download and delete own files |
+| Sign up `tutor1` as staff | Still a **student** until admin approves on the Admin page |
+| Admin approves `tutor1`, tutor uploads a brief | Every user can download it; only tutor or admin can delete it |
+| Tutor tries to delete a student's file | Refused, and logged as `delete_denied` in the audit log |
+| Admin: "Upload on behalf of a user" → `student1` | File appears in student1's list, counts against their quota |
+| Five wrong passwords for `student1` | Account locked 15 min; admin can Unlock |
+| Admin disables a user | User is logged out at once and cannot log in |
 
 ## 5. Encrypted storage (Part 5)
 ```bash
