@@ -1,15 +1,87 @@
-*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;color:#1f2937;background:#f4f6fa}
-header{background:#1e3a8a;color:#fff;padding:12px 24px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
-header a{color:#fff;text-decoration:none;font-weight:600}header .brand{font-size:18px;margin-right:auto}
-header form{margin:0}main{max-width:1100px;margin:24px auto;padding:0 16px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 8px}
-.card{background:#fff;border:1px solid #dbe1ea;border-radius:10px;padding:18px 20px;margin-bottom:16px}
-table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:7px 9px;border-bottom:1px solid #e5e7eb;text-align:left;vertical-align:middle}
-th{background:#f3f4f6;font-size:13px}td form{display:inline}
-input,select,button{font:inherit;padding:6px 10px;border:1px solid #c7ced9;border-radius:6px}
-button{background:#1e3a8a;color:#fff;border-color:#1e3a8a;cursor:pointer}button.danger{background:#b91c1c;border-color:#b91c1c}
-button.light{background:#fff;color:#1e3a8a}label{display:block;margin:10px 0 4px;font-weight:600}
-.msg{padding:10px 14px;border-radius:8px;margin-bottom:14px}.ok{background:#dcfce7}.err{background:#fee2e2}
-.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:700;background:#e0e7ff;color:#1e3a8a}
-.tag.staff{background:#dcfce7;color:#166534}.tag.admin{background:#fee2e2;color:#991b1b}.muted{color:#6b7280;font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+/* Portal theme: light and minimal, one accent colour. No inline styles or outside fonts: the CSP blocks both. */
+:root{--bg:#f6f6f5;--ink:#161616;--soft:#666;--line:#d6d6d3;--paper:#fff;--accent:#c2410c;--danger:#b42318;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 Figtree,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+h1{font-size:clamp(32px,4vw,44px);font-weight:400;letter-spacing:-.03em;line-height:1.12;margin:0 0 14px}
+h2{font-size:19px;font-weight:500;letter-spacing:-.01em;margin:30px 0 12px}
+a{color:inherit;text-underline-offset:3px;transition:color .2s}a:hover{color:var(--accent)}
+.muted{color:var(--soft);font-size:13px}.crumb{color:var(--soft);font-size:13px;margin:0 0 18px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* header */
+header{max-width:1180px;margin:0 auto;padding:20px 24px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header form{margin:0}header span{margin:0 6px}
+header a{text-decoration:none;padding:7px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;transition:background .2s,color .2s,border-color .2s,transform .2s var(--ease)}
+header a:hover,header a[aria-current]{background:var(--ink);border-color:var(--ink);color:#fff}
+header a:hover{transform:translateY(-2px)}
+header a.brand,header a.brand:hover{margin-right:auto;padding:0;border:0;background:none;color:var(--ink);font-size:17px;font-weight:600;letter-spacing:-.02em;transform:none}
+header a.brand::after{content:"";display:inline-block;width:7px;height:7px;margin-left:4px;background:var(--accent);transition:transform .4s var(--ease)}
+header a.brand:hover::after{transform:rotate(180deg) scale(1.4)}
+main{max-width:1180px;margin:0 auto;padding:28px 24px 48px}
+
+/* cards and tables */
+.card{background:var(--paper);border:1px solid #e6e6e3;border-radius:12px;padding:22px 24px;margin-bottom:18px;transition:border-color .25s,box-shadow .25s}
+.card:hover{border-color:#cfcfcb;box-shadow:0 10px 30px -18px rgba(0,0,0,.35)}
+.card>h2:first-child{margin-top:0}
+.card,.table-wrap{overflow-x:auto}                      /* wide tables scroll in their own box, not the page */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}.grid>*{min-width:0}
+table{width:100%;border-collapse:collapse}
+th,td{padding:11px 10px;border-bottom:1px solid #e8e8e5;text-align:left;vertical-align:middle}
+th{color:var(--soft);font-size:13px;font-weight:500}td form{display:inline}
+tr{transition:background .2s}tr:has(td):hover{background:#f3f2ee}
+.filename{min-width:160px;overflow-wrap:anywhere}
+.card ul{list-style:none;margin:0;padding:0}
+.card li{padding:11px 0;border-top:1px solid #e8e8e5;transition:padding .3s var(--ease),color .2s}
+.card li:hover{padding-left:10px;color:var(--accent)}.card li b{font-weight:600}
+
+/* forms and buttons */
+label{display:block;margin:22px 0 2px;font-size:13px;color:#444}
+input,select,button{font:inherit;max-width:100%}
+input,select{padding:8px 0;border:0;border-bottom:1px solid #a3a3a0;border-radius:0;color:var(--ink);background:linear-gradient(var(--accent),var(--accent)) left bottom/0 2px no-repeat;transition:background-size .35s var(--ease),border-color .2s}
+input:hover,select:hover{border-color:var(--ink)}
+input:focus,select:focus{outline:0;background-size:100% 2px}
+input::placeholder{color:#737373}option{color:#161616;background:#fff}
+input::file-selector-button{font:inherit;margin-right:12px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;transition:background .2s,color .2s}
+input::file-selector-button:hover{background:var(--ink);color:#fff}
+button{padding:8px 16px;border:1px solid var(--ink);border-radius:8px;color:#fff;cursor:pointer;background:linear-gradient(var(--accent),var(--accent)) left/0 100% no-repeat var(--ink);transition:background-size .35s var(--ease),border-color .3s,color .2s,transform .2s var(--ease),box-shadow .2s}
+button:hover:not(:disabled){background-size:100% 100%;border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 18px -10px rgba(0,0,0,.6)}
+button:active:not(:disabled){transform:none;box-shadow:none}
+button:disabled{opacity:.55;cursor:progress}
+button.light,button.danger{background-color:transparent;border-color:var(--line);color:var(--ink)}
+button.light{background-image:linear-gradient(var(--ink),var(--ink))}button.light:hover:not(:disabled){border-color:var(--ink);color:#fff}
+button.danger{background-image:linear-gradient(var(--danger),var(--danger));color:var(--danger)}button.danger:hover:not(:disabled){border-color:var(--danger);color:#fff}
+header button{font-size:14px;padding:7px 12px}
+
+/* messages and role tags */
+.msg{padding:12px 16px;border-radius:8px;margin-bottom:20px;border-left:3px solid;animation:slide .45s var(--ease) both}
+.ok{background:#e7f5ec;border-color:#15803d}.err{background:#fdecea;border-color:var(--danger)}
+.tag{display:inline-block;padding:1px 9px;border-radius:20px;font-size:12px;font-weight:500;background:#e6ebfa;color:#27408b}
+.tag.staff{background:#dff3e6;color:#166534}.tag.admin{background:#fbe4da;color:#9a3412}
+
+/* split screen (home for visitors, log in, sign up): text on the left, animated scene on the right */
+.scene{position:fixed;top:8px;right:8px;bottom:8px;width:calc(50% - 8px);height:calc(100% - 16px);border-radius:12px;background:#38aee6;animation:reveal .9s var(--ease) both}
+body:has(.scene) header,body:has(.scene) main{width:50%;max-width:none;margin:0;padding-left:clamp(24px,6vw,96px);padding-right:clamp(24px,6vw,96px)}
+body:has(.scene) main{padding-top:clamp(28px,9vh,96px)}
+.auth .row{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+.auth input,.auth select{width:100%}.auth button{margin-top:16px;padding:11px 22px}
+
+/* entrance: content rises in, one block after another */
+main>:not(.msg):not(.scene),.auth>*{animation:rise .6s var(--ease) both}
+main>:nth-child(2),.auth>:nth-child(2){animation-delay:.06s}
+main>:nth-child(3),.auth>:nth-child(3){animation-delay:.12s}
+main>:nth-child(n+4),.auth>:nth-child(n+4){animation-delay:.18s}
+main>.scene{animation-delay:0s}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+@keyframes slide{from{opacity:0;transform:translateX(-16px)}}
+@keyframes reveal{from{opacity:0;transform:scale(.97)}}
+
+@media (max-width:900px){
+  .scene{position:static;display:block;width:100%;height:200px;margin-top:32px}
+  body:has(.scene) header,body:has(.scene) main{width:100%;padding-left:24px;padding-right:24px}
+  body:has(.scene) main{padding-top:20px}
+}
+@media (max-width:640px){
+  header,main{padding-left:16px;padding-right:16px}header a.brand{width:100%}.card{padding:16px}
+  td,th{white-space:nowrap}td.filename{white-space:normal}.auth .row{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
